@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🍊 济州岛小账本</title>
+    <!-- 引入 html2canvas 用于生成图片 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --c-bg: #fff7ed; --c-card: #ffffff; --c-primary: #fb923c; --c-primary-light: #ffedd5;
+            --c-me: #60a5fa; --c-me-light: #eff6ff; --c-xiao: #f472b6; --c-xiao-light: #fdf2f8;
+            --c-text: #44403c; --c-text-sub: #a8a29e; --c-border: #fed7aa; --c-danger: #fda4af;
+            --radius: 20px; --shadow: 0 4px 20px rgba(251, 146, 60, 0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: "PingFang SC", sans-serif; background: var(--c-bg); color: var(--c-text); line-height: 1.6; padding: 16px 16px 100px; min-height: 100vh; }
+        
+        /* 页面切换控制 */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        header { text-align: center; padding: 24px 0 10px; }
+        header .logo { font-size: 3rem; margin-bottom: 4px; animation: bounce 2s infinite; }
+        @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+        header h1 { font-size: 1.5rem; color: var(--c-primary); font-weight: 800; }
+        header p { font-size: 0.8rem; color: var(--c-text-sub); margin-top: 2px; }
+
+        .name-bar { display: flex; gap: 8px; align-items: center; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .name-input-group { display: flex; align-items: center; gap: 4px; background: var(--c-card); padding: 6px 12px; border-radius: 30px; box-shadow: var(--shadow); border: 2px solid var(--c-border); transition: all 0.2s; }
+        .name-input-group:focus-within { transform: scale(1.03); }
+        .name-input-group .ni-icon { font-size: 1.1rem; flex-shrink: 0; }
+        .name-input-group input { border: none; background: transparent; font-size: 0.85rem; font-weight: 700; color: var(--c-text); width: 60px; text-align: center; padding: 2px 0; }
+        .name-input-group input:focus { width: 80px; }
+        .name-input-group.me { border-color: var(--c-me); } .name-input-group.me input { color: #2563eb; }
+        .name-input-group.xiao { border-color: var(--c-xiao); } .name-input-group.xiao input { color: #db2777; }
+
+        .card { background: var(--c-card); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); border: 2px solid transparent; transition: border-color 0.3s; }
+        .card-title { font-size: 1rem; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+
+        .form-stack { display: flex; flex-direction: column; gap: 12px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group label { display: block; font-size: 0.75rem; color: var(--c-text-sub); margin-bottom: 4px; font-weight: 600; padding-left: 4px; }
+        .form-group input, .form-group select { width: 100%; padding: 14px 16px; border: 2px solid var(--c-border); border-radius: 14px; font-size: 1rem; color: var(--c-text); background: #fffaf5; transition: all 0.2s; appearance: none; -webkit-appearance: none; }
+        .form-group select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23a8a29e' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--c-primary); background: #fff; box-shadow: 0 0 0 4px var(--c-primary-light); }
+
+        .btn-row { display: flex; gap: 10px; margin-top: 4px; }
+        .btn { flex: 1; padding: 14px; border: none; border-radius: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--c-primary); color: #fff; }
+        .btn-cancel { background: var(--c-border); color: var(--c-text-sub); display: none; }
+
+        .result-card { background: linear-gradient(135deg, #fef3c7 0%, #ffedd5 100%); border: 2px solid #fcd34d; text-align: center; padding: 24px 20px; }
+        .result-card .emoji { font-size: 2rem; margin-bottom: 6px; }
+        .result-card .label { font-size: 0.8rem; color: #92400e; font-weight: 600; }
+        .result-card .amount { font-size: 2.2rem; font-weight: 900; color: #ea580c; margin: 6px 0; letter-spacing: -1px; }
+        .result-card .desc { font-size: 0.85rem; color: #92400e; font-weight: 600; }
+
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-pill { background: var(--c-card); border-radius: 14px; padding: 12px 8px; text-align: center; box-shadow: var(--shadow); }
+        .stat-pill .sl { font-size: 0.65rem; color: var(--c-text-sub); font-weight: 600; }
+        .stat-pill .sv { font-size: 1rem; font-weight: 800; color: var(--c-text); margin-top: 2px; word-break: break-all; }
+
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+        .toolbar { display: flex; gap: 8px; }
+        .btn-sm { padding: 8px 14px; border-radius: 10px; border: 2px solid var(--c-border); background: var(--c-card); font-size: 0.75rem; font-weight: 700; color: var(--c-text-sub); cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+        .btn-sm:active { transform: scale(0.95); }
+        .btn-sm.export { border-color: var(--c-me); color: var(--c-me); background: var(--c-me-light); }
+        .btn-sm.danger:active { border-color: var(--c-danger); color: #e11d48; }
+
+        .exp-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px dashed var(--c-border); }
+        .exp-item:last-of-type { border-bottom: none; }
+        .exp-icon { font-size: 1.4rem; flex-shrink: 0; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: var(--c-primary-light); border-radius: 12px; }
+        .exp-info { flex: 1; min-width: 0; }
+        .exp-info .name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .exp-info .meta { font-size: 0.75rem; color: var(--c-text-sub); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+        .exp-amount { font-family: "SF Mono", Monaco, Consolas, monospace; font-weight: 800; font-size: 1rem; color: var(--c-text); white-space: nowrap; flex-shrink: 0; }
+        .exp-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .btn-icon { width: 34px; height: 34px; border-radius: 10px; border: none; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+        .btn-icon:active { transform: scale(0.9); }
+        .btn-edit { background: var(--c-me-light); color: var(--c-me); }
+        .btn-del { background: #fff1f2; color: var(--c-danger); }
+
+        .day-summary { background: var(--c-primary-light); border-radius: 12px; padding: 10px 14px; margin: 4px 0 8px; font-size: 0.75rem; color: #9a3412; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .day-summary .ds-amt { font-family: "SF Mono", Monaco, Consolas, monospace; font-weight: 800; }
+
+        .empty-state { text-align: center; padding: 50px 20px; color: var(--c-text-sub); }
+        .empty-state .ee { font-size: 3rem; margin-bottom: 10px; opacity: 0.6; }
+        .empty-state p { font-size: 0.85rem; }
+
+        .tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 10px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+        .tag-a { background: var(--c-me-light); color: #2563eb; }
+        .tag-b { background: var(--c-xiao-light); color: #db2777; }
+
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); background: var(--c-text); color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 0.85rem; font-weight: 600; z-index: 999; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none; white-space: nowrap; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* ===== 导出预览页样式 ===== */
+        .preview-container { padding: 0 0 40px; text-align: center; }
+        .preview-tip { font-size: 0.85rem; color: var(--c-text-sub); margin-bottom: 16px; line-height: 1.6; }
+        .preview-tip strong { color: var(--c-primary); }
+        .img-wrapper { border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(251,146,60,0.15); margin-bottom: 20px; border: 3px solid #fff; }
+        .img-wrapper img { width: 100%; display: block; cursor: pointer; }
+        .btn-back { background: var(--c-card); color: var(--c-text); border: 2px solid var(--c-border); padding: 14px 40px; border-radius: 30px; font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s; }
+        .btn-back:active { transform: scale(0.97); background: var(--c-primary-light); border-color: var(--c-primary); }
+        .loading-mask { position: fixed; inset: 0; background: rgba(255,247,237,0.9); z-index: 1000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+        .loading-mask.show { display: flex; }
+        .spinner { width: 36px; height: 36px; border: 4px solid var(--c-border); border-top-color: var(--c-primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== 隐藏的图片渲染模板（不影响主页布局） ===== */
+        #render-template { position: fixed; left: -9999px; top: 0; width: 375px; background: #fff7ed; padding: 24px 16px; font-family: "PingFang SC", sans-serif; color: #44403c; line-height: 1.6; }
+        #render-template h2 { text-align: center; color: #fb923c; font-size: 1.4rem; margin-bottom: 4px; }
+        #render-template .sub { text-align: center; color: #a8a29e; font-size: 0.75rem; margin-bottom: 16px; }
+        #render-template .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+        #render-template .sg-item { background: #fff; border-radius: 10px; padding: 10px 6px; text-align: center; border: 1px solid #fed7aa; }
+        #render-template .sg-item small { font-size: 0.6rem; color: #a8a29e; }
+        #render-template .sg-item strong { display: block; font-size: 0.85rem; margin-top: 2px; }
+        #render-template table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+        #render-template th, #render-template td { padding: 8px 10px; text-align: left; font-size: 0.75rem; border-bottom: 1px solid #fed7aa; }
+        #render-template th { background: #ffedd5; color: #9a3412; font-size: 0.6rem; text-transform: uppercase; }
+        #render-template .ds-row { background: #fff7ed; font-weight: 700; color: #9a3412; font-size: 0.7rem; }
+        #render-template .ds-row td:last-child { text-align: right; color: #ea580c; }
+        #render-template .result-box { text-align: center; background: #fffbeb; border: 2px solid #fcd34d; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+        #render-template .result-box h3 { color: #92400e; font-size: 0.8rem; margin-bottom: 4px; }
+        #render-template .result-box .ra { font-size: 1.6rem; font-weight: 900; color: #ea580c; margin: 4px 0; }
+        #render-template .result-box .rd { color: #92400e; font-size: 0.75rem; }
+        #render-template .disclaimer { padding: 10px 14px; background: #fff1f2; border: 1px dashed #fda4af; border-radius: 10px; font-size: 0.6rem; color: #be123c; line-height: 1.6; text-align: center; margin-bottom: 10px; }
+        #render-template .footer { text-align: center; color: #a8a29e; font-size: 0.55rem; }
+
+        @media (min-width: 640px) { body { padding: 30px 20px 60px; } .container { max-width: 600px; margin: 0 auto; } }
+    </style>
+</head>
+<body>
+
+<!-- ==================== 主页 ==================== -->
+<div id="main-page" class="page active">
+<div class="container">
+    <header><div class="logo">🍊</div><h1>济州岛小账本</h1><p>我和小的旅行记账</p></header>
+    <div class="name-bar">
+        <div class="name-input-group me"><span class="ni-icon">🐱</span><input type="text" id="nameA" value="我" maxlength="4" placeholder="我"></div>
+        <span style="color:var(--c-text-sub);font-size:0.8rem;font-weight:700;">&</span>
+        <div class="name-input-group xiao"><span class="ni-icon">🐶</span><input type="text" id="nameB" value="小" maxlength="4" placeholder="小"></div>
+    </div>
+    <div class="card" id="formCard">
+        <div class="card-title" id="formTitle">✏️ 记一笔</div>
+        <form id="expenseForm" class="form-stack">
+            <input type="hidden" id="inpId">
+            <div class="form-row">
+                <div class="form-group"><label>📅 日期</label><input type="date" id="inpDate" required></div>
+                <div class="form-group"><label>💰 金额 (₩)</label><input type="number" id="inpAmount" placeholder="0" min="0" step="1" required inputmode="numeric"></div>
+            </div>
+            <div class="form-group"><label>📝 事项</label><input type="text" id="inpItem" placeholder="吃了什么 / 去了哪里..." required maxlength="30"></div>
+            <div class="form-group"><label>🙋‍♀️ 谁付的钱</label><select id="inpPayer"><option value="A">🐱 我</option><option value="B">🐶 小</option></select></div>
+            <div class="btn-row"><button type="button" class="btn btn-cancel" id="btnCancel">取消编辑</button><button type="submit" class="btn btn-primary" id="btnSubmit">➕ 记一笔</button></div>
+        </form>
+    </div>
+    <div id="summarySection" style="display:none;">
+        <div class="stats-row">
+            <div class="stat-pill"><div class="sl">总支出</div><div class="sv" id="statTotal">₩0</div></div>
+            <div class="stat-pill"><div class="sl" id="statLabelA">🐱 我付了</div><div class="sv" id="statA">₩0</div></div>
+            <div class="stat-pill"><div class="sl" id="statLabelB">🐶 小付了</div><div class="sv" id="statB">₩0</div></div>
+        </div>
+        <div class="card result-card"><div class="emoji">💸</div><div class="label">最终结算金额</div><div class="amount" id="finalAmount">₩0</div><div class="desc" id="finalDesc">暂无数据</div></div>
+    </div>
+    <div class="card">
+        <div class="list-header">
+            <div class="card-title" style="margin-bottom:0;">📒 账单明细</div>
+            <div class="toolbar"><button class="btn-sm export" id="btnExport">📥 导出图片</button><button class="btn-sm danger" id="btnClear">🗑️ 清空</button></div>
+        </div>
+        <div id="detailList"><div class="empty-state"><div class="ee">🏝️</div><p>还没有记录哦～<br>快去记第一笔吧！</p></div></div>
+    </div>
+</div>
+</div>
+
+<!-- ==================== 导出预览页 ==================== -->
+<div id="preview-page" class="page">
+<div class="container preview-container">
+    <header><div class="logo">🖼️</div><h1>账目长图</h1></header>
+    <p class="preview-tip">👇 <strong>长按下方图片</strong>即可保存到相册<br>然后就可以发给小伙伴啦～</p>
+    <div class="img-wrapper" id="imgWrapper"></div>
+    <button class="btn-back" id="btnBack">← 返回修改账目</button>
+</div>
+</div>
+
+<!-- Loading Mask -->
+<div class="loading-mask" id="loadingMask"><div class="spinner"></div><div style="font-weight:700;color:var(--c-primary);">正在生成长图...</div></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 隐藏的图片渲染模板 -->
+<div id="render-template"></div>
+
+<script>
+    const STORAGE_KEY = 'jeju_calc_v5';
+    const NAMES_KEY = 'jeju_calc_names_v5';
+    const fmt = n => '₩' + Number(n).toLocaleString('ko-KR');
+    const escHtml = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+
+    function getNames() { try { const saved = JSON.parse(localStorage.getItem(NAMES_KEY)); if (saved) return saved; } catch {} return { A: '我', B: '小' }; }
+    function saveNames(a, b) { localStorage.setItem(NAMES_KEY, JSON.stringify({ A: a || '我', B: b || '小' })); }
+    function getPerson() { const n = getNames(); return { A: { name: n.A, emoji: '🐱', tagClass: 'tag-a' }, B: { name: n.B, emoji: '🐶', tagClass: 'tag-b' } }; }
+
+    const ITEM_EMOJI = { '住宿':'🏨','酒店':'🏨','民宿':'🏡','stay':'🏡','租车':'🚗','车':'🚗','停车':'🅿️','油':'⛽','饭':'🍽️','餐':'🍽️','吃':'😋','面':'🍜','肉':'🥩','鱼':'🐟','带鱼':'🐟','咖啡':'☕','cafe':'☕','茶':'🍵','啤酒':'🍺','酒':'🍺','面包':'🍞','门票':'🎫','票':'🎫','景':'🏞️','公园':'🌳','超市':'🛒','便利':'🏪','橘子':'🍊','桔':'🍊','购物':'🛍️','买':'🛍️','免税':'🛍️','机':'✈️','飞':'✈️','船':'⛴️' };
+    function getEmoji(item) { const lower = item.toLowerCase(); for (const [k, v] of Object.entries(ITEM_EMOJI)) { if (lower.includes(k)) return v; } return '📌'; }
+
+    function load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } }
+    function save(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+    let expenses = load();
+    let editingId = null;
+
+    function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+
+    function syncNamesToUI() {
+        const p = getPerson();
+        const sel = document.getElementById('inpPayer');
+        sel.options[0].text = `${p.A.emoji} ${p.A.name}`;
+        sel.options[1].text = `${p.B.emoji} ${p.B.name}`;
+        document.getElementById('statLabelA').textContent = `${p.A.emoji} ${p.A.name}付了`;
+        document.getElementById('statLabelB').textContent = `${p.B.emoji} ${p.B.name}付了`;
+        render();
+    }
+
+    const nameInputA = document.getElementById('nameA');
+    const nameInputB = document.getElementById('nameB');
+    const initNames = getNames();
+    nameInputA.value = initNames.A; nameInputB.value = initNames.B;
+    function onNameChange() { const a = nameInputA.value.trim() || '我'; const b = nameInputB.value.trim() || '小'; saveNames(a, b); syncNamesToUI(); }
+    nameInputA.addEventListener('input', onNameChange); nameInputB.addEventListener('input', onNameChange);
+    nameInputA.addEventListener('blur', onNameChange); nameInputB.addEventListener('blur', onNameChange);
+
+    // 计算汇总数据（复用逻辑）
+    function calcSummary() {
+        const PERSON = getPerson();
+        const sorted = [...expenses].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+        const groups = {};
+        sorted.forEach(e => { if (!groups[e.date]) groups[e.date] = []; groups[e.date].push(e); });
+        let totalAll = 0, totalA = 0, totalB = 0;
+        const daySummaries = [];
+        Object.keys(groups).forEach(date => {
+            const items = groups[date]; let dayA = 0, dayB = 0;
+            items.forEach(e => { if (e.payer === 'A') dayA += Number(e.amount); else dayB += Number(e.amount); });
+            const dayTotal = dayA + dayB, dayDiff = dayA - dayB;
+            let sumText = dayDiff === 0 ? '双方均等 ✌️' : dayDiff > 0 ? `${PERSON.A.emoji}${escHtml(PERSON.A.name)}多付 ${fmt(dayDiff)}，抵债 ${fmt(dayDiff/2)}` : `${PERSON.B.emoji}${escHtml(PERSON.B.name)}多付 ${fmt(Math.abs(dayDiff))}，抵债 ${fmt(Math.abs(dayDiff)/2)}`;
+            daySummaries.push({ date, sumText, dayTotal });
+            totalAll += dayTotal; totalA += dayA; totalB += dayB;
+        });
+        let debtToB = 0;
+        Object.keys(groups).forEach(date => { const items = groups[date]; let dA = 0, dB = 0; items.forEach(e => { if (e.payer === 'A') dA += Number(e.amount); else dB += Number(e.amount); }); debtToB -= (dA - dB) / 2; });
+        const absDebt = Math.round(Math.abs(debtToB));
+        let finalText = absDebt === 0 ? '✅ 已结清，不用转啦～' : debtToB > 0 ? `👉 ${PERSON.A.emoji}${escHtml(PERSON.A.name)} 需要转给 ${PERSON.B.emoji}${escHtml(PERSON.B.name)}` : `👈 ${PERSON.B.emoji}${escHtml(PERSON.B.name)} 需要转给 ${PERSON.A.emoji}${escHtml(PERSON.A.name)}`;
+        return { sorted, groups, totalAll, totalA, totalB, daySummaries, absDebt, finalText, PERSON };
+    }
+
+    function render() {
+        const listEl = document.getElementById('detailList');
+        const summarySec = document.getElementById('summarySection');
+        const PERSON = getPerson();
+        if (expenses.length === 0) {
+            listEl.innerHTML = '<div class="empty-state"><div class="ee">🏝️</div><p>还没有记录哦～<br>快去记第一笔吧！</p></div>';
+            summarySec.style.display = 'none'; return;
+        }
+        summarySec.style.display = 'block';
+        const { sorted, groups, totalAll, totalA, totalB, daySummaries, absDebt, finalText } = calcSummary();
+        let html = '';
+        let dayIdx = 0;
+        Object.keys(groups).forEach(date => {
+            const items = groups[date];
+            items.forEach(e => {
+                const p = PERSON[e.payer]; const emoji = getEmoji(e.item);
+                html += `<div class="exp-item"><div class="exp-icon">${emoji}</div><div class="exp-info"><div class="name">${escHtml(e.item)}</div><div class="meta"><span class="tag ${p.tagClass}">${p.emoji} ${escHtml(p.name)}</span><span>${e.date}</span></div></div><div class="exp-amount">${fmt(e.amount)}</div><div class="exp-actions"><button class="btn-icon btn-edit" onclick="startEdit(${e.id})" aria-label="编辑">✎</button><button class="btn-icon btn-del" onclick="removeExpense(${e.id})" aria-label="删除">×</button></div></div>`;
+            });
+            const ds = daySummaries[dayIdx++];
+            html += `<div class="day-summary"><span>📅 ${date}：${ds.sumText}</span><span class="ds-amt">${fmt(ds.dayTotal)}</span></div>`;
+        });
+        listEl.innerHTML = html;
+        document.getElementById('statTotal').textContent = fmt(totalAll);
+        document.getElementById('statA').textContent = fmt(totalA);
+        document.getElementById('statB').textContent = fmt(totalB);
+        document.getElementById('finalAmount').textContent = fmt(absDebt);
+        document.getElementById('finalDesc').textContent = finalText;
+    }
+
+    // 表单 & 编辑 & 删除逻辑（与之前一致）
+    document.getElementById('expenseForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const date = document.getElementById('inpDate').value, item = document.getElementById('inpItem').value.trim(), amount = parseFloat(document.getElementById('inpAmount').value), payer = document.getElementById('inpPayer').value;
+        if (!date || !item || isNaN(amount) || amount <= 0) return;
+        if (editingId !== null) { const idx = expenses.findIndex(ex => ex.id === editingId); if (idx !== -1) expenses[idx] = { ...expenses[idx], date, item, amount, payer }; cancelEdit(); showToast('✅ 修改成功'); }
+        else { expenses.push({ id: Date.now(), date, item, amount, payer }); document.getElementById('inpItem').value = ''; document.getElementById('inpAmount').value = ''; document.getElementById('inpItem').focus(); showToast('✅ 记录成功'); }
+        save(expenses); render();
+    });
+    window.startEdit = function(id) {
+        const exp = expenses.find(e => e.id === id); if (!exp) return; editingId = id;
+        document.getElementById('inpId').value = id; document.getElementById('inpDate').value = exp.date; document.getElementById('inpItem').value = exp.item; document.getElementById('inpAmount').value = exp.amount; document.getElementById('inpPayer').value = exp.payer;
+        document.getElementById('formTitle').textContent = '✏️ 修改这笔'; document.getElementById('btnSubmit').textContent = '✓ 保存修改'; document.getElementById('btnCancel').style.display = 'flex'; document.getElementById('formCard').style.borderColor = 'var(--c-me)';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    function cancelEdit() { editingId = null; document.getElementById('inpId').value = ''; document.getElementById('expenseForm').reset(); document.getElementById('inpDate').valueAsDate = new Date(); document.getElementById('formTitle').textContent = '✏️ 记一笔'; document.getElementById('btnSubmit').textContent = '➕ 记一笔'; document.getElementById('btnCancel').style.display = 'none'; document.getElementById('formCard').style.borderColor = 'transparent'; }
+    document.getElementById('btnCancel').addEventListener('click', () => { cancelEdit(); showToast('↩️ 已取消编辑'); });
+    window.removeExpense = function(id) { if (!confirm('确定删掉这条吗？🥺')) return; if (editingId === id) cancelEdit(); expenses = expenses.filter(e => e.id !== id); save(expenses); render(); showToast('🗑️ 已删除'); };
+    document.getElementById('btnClear').addEventListener('click', function() { if (!confirm('⚠️ 真的要清空所有数据吗？\n这个操作没法撤销哦！')) return; cancelEdit(); expenses = []; save(expenses); render(); showToast('🗑️ 已全部清空'); });
+
+    // ==================== 导出图片功能 ====================
+    document.getElementById('btnExport').addEventListener('click', async function() {
+        if (expenses.length === 0) { showToast('📭 暂无数据可导出'); return; }
+        
+        const mask = document.getElementById('loadingMask');
+        mask.classList.add('show');
+
+        // 构建渲染模板内容
+        const { sorted, groups, totalAll, totalA, totalB, daySummaries, absDebt, finalText, PERSON } = calcSummary();
+        const tpl = document.getElementById('render-template');
+        
+        let rows = '';
+        let dayIdx = 0;
+        Object.keys(groups).forEach(date => {
+            const items = groups[date];
+            items.forEach(e => {
+                const p = PERSON[e.payer];
+                const tagStyle = e.payer==='A'?'background:#eff6ff;color:#2563eb':'background:#fdf2f8;color:#db2777';
+                rows += `<tr><td>${e.date}</td><td>${getEmoji(e.item)} ${escHtml(e.item)}</td><td><span style="display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:6px;font-size:.65rem;font-weight:700;${tagStyle}">${p.emoji} ${escHtml(p.name)}</span></td><td style="text-align:right;font-weight:700;">${fmt(e.amount)}</td></tr>`;
+            });
+            const ds = daySummaries[dayIdx++];
+            rows += `<tr class="ds-row"><td colspan="3">📅 ${date}：${ds.sumText}</td><td style="text-align:right;">${fmt(ds.dayTotal)}</td></tr>`;
+        });
+
+        tpl.innerHTML = `
+            <h2>🍊 济州岛账目汇总</h2>
+            <div class="sub">${PERSON.A.emoji} ${escHtml(PERSON.A.name)} & ${PERSON.B.emoji} ${escHtml(PERSON.B.name)} · ${new Date().toLocaleDateString('zh-CN')}</div>
+            <div class="stats-grid">
+                <div class="sg-item"><small>总支出</small><strong>${fmt(totalAll)}</strong></div>
+                <div class="sg-item"><small>${PERSON.A.emoji} ${escHtml(PERSON.A.name)}付了</small><strong>${fmt(totalA)}</strong></div>
+                <div class="sg-item"><small>${PERSON.B.emoji} ${escHtml(PERSON.B.name)}付了</small><strong>${fmt(totalB)}</strong></div>
+            </div>
+            <table><thead><tr><th>日期</th><th>事项</th><th>支付方</th><th style="text-align:right">金额</th></tr></thead><tbody>${rows}</tbody></table>
+            <div class="result-box"><h3>💰 最终结算</h3><div class="ra">${fmt(absDebt)}</div><div class="rd">${finalText}</div></div>
+            <div class="disclaimer">⚠️ 温馨提示：本账目由小工具自动生成，程序可能存在计算偏差或显示Bug。<br>转账前请务必手动核对原始消费记录与金额，以实际凭证为准哦！</div>
+            <div class="footer">由济州岛小账本生成 · 日均摊差额抵扣</div>
+        `;
+
+        // 等待DOM渲染完成后截图
+        await new Promise(r => setTimeout(r, 100));
+
+        try {
+            const canvas = await html2canvas(tpl, {
+                scale: 3,           // 3倍分辨率，保证手机上看清晰
+                useCORS: true,
+                backgroundColor: '#fff7ed',
+                logging: false
+            });
+
+            const imgUrl = canvas.toDataURL('image/png');
+            const wrapper = document.getElementById('imgWrapper');
+            wrapper.innerHTML = `<img src="${imgUrl}" alt="济州岛账目汇总长图">`;
+
+            // 切换到预览页
+            document.getElementById('main-page').classList.remove('active');
+            document.getElementById('preview-page').classList.add('active');
+            window.scrollTo(0, 0);
+        } catch (err) {
+            console.error(err);
+            showToast('❌ 图片生成失败，请重试');
+        } finally {
+            mask.classList.remove('show');
+        }
+    });
+
+    // 返回主页
+    document.getElementById('btnBack').addEventListener('click', function() {
+        document.getElementById('preview-page').classList.remove('active');
+        document.getElementById('main-page').classList.add('active');
+        window.scrollTo(0, 0);
+    });
+
+    // 初始化
+    document.getElementById('inpDate').valueAsDate = new Date();
+    syncNamesToUI();
+</script>
+</body>
+</html>
